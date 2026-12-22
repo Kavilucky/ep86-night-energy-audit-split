@@ -1,0 +1,8 @@
+user bridge
+topic read home/+/power
+user fridge
+topic write home/fridge/power
+user router
+topic write home/router/power
+user charger
+topic write home/charger/power

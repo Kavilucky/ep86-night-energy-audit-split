@@ -1,0 +1,14 @@
+НОЧНАЯ РЕВИЗИЯ ДОМА ПО MQTT — ЭП. 86
+
+1. Прочитайте QUICKSTART.md. На отдельном тестовом VPS с Docker Compose и Python 3 выполните python3 init_env.py, docker compose config --quiet, docker compose up -d --build. Пароли создаются в локальном .env.
+2. Подключитесь к n8n через SSH-проброс 127.0.0.1:5678, импортируйте night_audit_n8n.json. Назначьте credential HTTP Header Auth Authorization: Bearer <AUDIT_API_TOKEN из .env> на webhook и оба HTTP Request. Активируйте workflow.
+3. Выполните тестовые MQTT-публикации из QUICKSTART.md. Команда docker compose exec power-api python demo_client.py открывает расчет последней завершенной ночи без отправки Telegram. Свежий 0 Вт и НЕТ СВЯЗИ должны различаться. Для реальных розеток используйте совместимую прошивку/шлюз и закрытую VPN-сеть, отдельные topics и учетные записи.
+4. Привяжите свой Telegram-бот и разрешенный приватный чат: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID в .env, docker compose up -d power-api, ручной прогон n8n. Расписание по умолчанию 07:00, отчет за 22:00–06:00. Настройте профиль устройств по наблюдениям. Никакого автоматического управления реле.
+5. 38 офлайн-тестов прошли, n8n validator 0/0. Полный прогон с Docker, реальными MQTT-пакетами, PostgreSQL, n8n, Telegram и VPS впереди. Убытки 900–1 800 ₽/мес — оценка, пример. Cloudflare Tunnel для веб-администрирования необязателен; MQTT остается на приватной сети. Резервные копии по правилу 3-2-1. Секреты и телеметрию храните локально.
+
+ИСХОДНИКИ
+https://github.com/Kavilucky/ep86-night-energy-audit-split
+Ссылка станет доступна после публикации репозитория.
+
+Канал @ByteAutomate_AI. Вопросы и внедрение под ключ: @konstantin_100.
+VPS: https://timeweb.cloud/r/nf413716 (партнёрская ссылка: автор получает вознаграждение; условия проверяйте при заказе).

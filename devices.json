@@ -1,0 +1,35 @@
+{
+  "fridge": {
+    "label": "Холодильник",
+    "topic": "home/fridge/power",
+    "max_watts": 1500,
+    "stale_seconds": 180,
+    "max_gap_seconds": 90,
+    "run_threshold_watts": 80,
+    "max_run_minutes": 45,
+    "normal_min_watts": 6,
+    "normal_max_watts": 90
+  },
+  "router": {
+    "label": "Роутер",
+    "topic": "home/router/power",
+    "max_watts": 100,
+    "stale_seconds": 180,
+    "max_gap_seconds": 90,
+    "run_threshold_watts": 40,
+    "max_run_minutes": 60,
+    "normal_min_watts": 5,
+    "normal_max_watts": 18
+  },
+  "charger": {
+    "label": "Зарядка",
+    "topic": "home/charger/power",
+    "max_watts": 1000,
+    "stale_seconds": 180,
+    "max_gap_seconds": 90,
+    "run_threshold_watts": 100,
+    "max_run_minutes": 60,
+    "normal_min_watts": 0,
+    "normal_max_watts": 65
+  }
+}

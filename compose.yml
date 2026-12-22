@@ -1,0 +1,93 @@
+name: home-night-audit
+services:
+  broker:
+    image: eclipse-mosquitto:2
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        mosquitto_passwd -b -c /tmp/mqtt-passwd bridge "$$MQTT_BRIDGE_PASSWORD"
+        mosquitto_passwd -b /tmp/mqtt-passwd fridge "$$MQTT_FRIDGE_PASSWORD"
+        mosquitto_passwd -b /tmp/mqtt-passwd router "$$MQTT_ROUTER_PASSWORD"
+        mosquitto_passwd -b /tmp/mqtt-passwd charger "$$MQTT_CHARGER_PASSWORD"
+        chown mosquitto:mosquitto /tmp/mqtt-passwd
+        chown mosquitto:mosquitto /mosquitto/data
+        exec mosquitto -c /mosquitto/config/mosquitto.conf
+    environment:
+      MQTT_BRIDGE_PASSWORD: ${MQTT_BRIDGE_PASSWORD:?set MQTT_BRIDGE_PASSWORD}
+      MQTT_FRIDGE_PASSWORD: ${MQTT_FRIDGE_PASSWORD:?set MQTT_FRIDGE_PASSWORD}
+      MQTT_ROUTER_PASSWORD: ${MQTT_ROUTER_PASSWORD:?set MQTT_ROUTER_PASSWORD}
+      MQTT_CHARGER_PASSWORD: ${MQTT_CHARGER_PASSWORD:?set MQTT_CHARGER_PASSWORD}
+    ports: ["${MQTT_BIND_IP:-127.0.0.1}:1883:1883"]
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./audit.acl:/mosquitto/config/audit.acl:ro
+      - mqtt_data:/mosquitto/data
+    restart: unless-stopped
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: power_audit
+      POSTGRES_USER: power_audit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U power_audit -d power_audit"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+  power-api:
+    build: .
+    environment:
+      PGHOST: db
+      PGDATABASE: power_audit
+      PGUSER: power_audit
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      AUDIT_API_TOKEN: ${AUDIT_API_TOKEN:?set AUDIT_API_TOKEN}
+      AUDIT_TIMEZONE: ${AUDIT_TIMEZONE:-Europe/Moscow}
+      AUDIT_START_HOUR: ${AUDIT_START_HOUR:-22}
+      AUDIT_END_HOUR: ${AUDIT_END_HOUR:-6}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  n8n:
+    image: ${N8N_IMAGE:-docker.n8n.io/n8nio/n8n:latest}
+    environment:
+      N8N_HOST: localhost
+      N8N_PROTOCOL: http
+      N8N_SECURE_COOKIE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?set N8N_ENCRYPTION_KEY}
+      GENERIC_TIMEZONE: ${AUDIT_TIMEZONE:-Europe/Moscow}
+      TZ: ${AUDIT_TIMEZONE:-Europe/Moscow}
+    ports: ["127.0.0.1:5678:5678"]
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      - power-api
+    restart: unless-stopped
+  bridge:
+    build: .
+    command: ["python", "bridge.py"]
+    environment:
+      MQTT_HOST: broker
+      MQTT_BRIDGE_PASSWORD: ${MQTT_BRIDGE_PASSWORD:?set MQTT_BRIDGE_PASSWORD}
+      AUDIT_API_TOKEN: ${AUDIT_API_TOKEN:?set AUDIT_API_TOKEN}
+      N8N_WEBHOOK_URL: http://n8n:5678/webhook/mqtt-power
+    volumes:
+      - outbox_data:/outbox
+    depends_on:
+      - broker
+      - n8n
+    restart: unless-stopped
+volumes:
+  mqtt_data:
+  pg_data:
+  n8n_data:
+  outbox_data:
